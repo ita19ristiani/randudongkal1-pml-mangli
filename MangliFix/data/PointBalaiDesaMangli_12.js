@@ -1,0 +1,1 @@
+var json_PointBalaiDesaMangli_12 = {"type":"FeatureCollection","name":"PointBalaiDesaMangli_12","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"id":"1","Nama":"Balai Desa Mangli"},"geometry":{"type":"Point","coordinates":[109.327592977205015,-7.064403561399879]}}]}

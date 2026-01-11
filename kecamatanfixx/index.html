@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="data/PoligonBatasKecamatan_1.js"></script>
+        <script src="data/PoligonSemingkir_2.js"></script>
+        <script src="data/poligonKejene_3.js"></script>
+        <script src="data/PoligonGongseng_4.js"></script>
+        <script src="data/PoligonSemaya_5.js"></script>
+        <script src="data/BatasDesaMangli_6.js"></script>
+        <script src="data/BatasDesaKalimas_7.js"></script>
+        <script src="data/PoligonRembul_8.js"></script>
+        <script src="data/PoligonKarangmoncol_9.js"></script>
+        <script src="data/PoligonRandudongkal_10.js"></script>
+        <script src="data/PoligonKreyo_11.js"></script>
+        <script src="data/PoligonPenusupan_12.js"></script>
+        <script src="data/PoligonBanjaranyar_13.js"></script>
+        <script src="data/PoligonGembyang_14.js"></script>
+        <script src="data/PoligonMejagong_15.js"></script>
+        <script src="data/PoligonKecepit_16.js"></script>
+        <script src="data/PoligonTanahbaya_17.js"></script>
+        <script src="data/PoligonDesaLodaya_18.js"></script>
+        <script src="data/BatasDesaKalitorong_19.js"></script>
+        <script src="data/PointKecamatan_20.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-7.1052058564861005,109.22759848175929],[-6.997494099203329,109.45153144908315]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_PoligonBatasKecamatan_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">id</th>\
+                        <td class="visible-with-data" id="id">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Camat'] !== null ? autolinker.link(String(feature.properties['Camat']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonBatasKecamatan_1_0() {
+            return {
+                pane: 'pane_PoligonBatasKecamatan_1',
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonBatasKecamatan_1');
+        map.getPane('pane_PoligonBatasKecamatan_1').style.zIndex = 401;
+        map.getPane('pane_PoligonBatasKecamatan_1').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonBatasKecamatan_1 = new L.geoJson(json_PoligonBatasKecamatan_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonBatasKecamatan_1',
+            layerName: 'layer_PoligonBatasKecamatan_1',
+            pane: 'pane_PoligonBatasKecamatan_1',
+            onEachFeature: pop_PoligonBatasKecamatan_1,
+            style: style_PoligonBatasKecamatan_1_0,
+        });
+        bounds_group.addLayer(layer_PoligonBatasKecamatan_1);
+        map.addLayer(layer_PoligonBatasKecamatan_1);
+        function pop_PoligonSemingkir_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">JmlPend</th>\
+                        <td>' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonSemingkir_2_0() {
+            return {
+                pane: 'pane_PoligonSemingkir_2',
+                opacity: 1,
+                color: 'rgba(255,255,255,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(165,191,221,0.8705882352941177)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonSemingkir_2');
+        map.getPane('pane_PoligonSemingkir_2').style.zIndex = 402;
+        map.getPane('pane_PoligonSemingkir_2').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonSemingkir_2 = new L.geoJson(json_PoligonSemingkir_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonSemingkir_2',
+            layerName: 'layer_PoligonSemingkir_2',
+            pane: 'pane_PoligonSemingkir_2',
+            onEachFeature: pop_PoligonSemingkir_2,
+            style: style_PoligonSemingkir_2_0,
+        });
+        bounds_group.addLayer(layer_PoligonSemingkir_2);
+        map.addLayer(layer_PoligonSemingkir_2);
+        function pop_poligonKejene_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_poligonKejene_3_0() {
+            return {
+                pane: 'pane_poligonKejene_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(99,221,11,0.47843137254901963)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_poligonKejene_3');
+        map.getPane('pane_poligonKejene_3').style.zIndex = 403;
+        map.getPane('pane_poligonKejene_3').style['mix-blend-mode'] = 'normal';
+        var layer_poligonKejene_3 = new L.geoJson(json_poligonKejene_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_poligonKejene_3',
+            layerName: 'layer_poligonKejene_3',
+            pane: 'pane_poligonKejene_3',
+            onEachFeature: pop_poligonKejene_3,
+            style: style_poligonKejene_3_0,
+        });
+        bounds_group.addLayer(layer_poligonKejene_3);
+        map.addLayer(layer_poligonKejene_3);
+        function pop_PoligonGongseng_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonGongseng_4_0() {
+            return {
+                pane: 'pane_PoligonGongseng_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,180,60,0.6862745098039216)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonGongseng_4');
+        map.getPane('pane_PoligonGongseng_4').style.zIndex = 404;
+        map.getPane('pane_PoligonGongseng_4').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonGongseng_4 = new L.geoJson(json_PoligonGongseng_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonGongseng_4',
+            layerName: 'layer_PoligonGongseng_4',
+            pane: 'pane_PoligonGongseng_4',
+            onEachFeature: pop_PoligonGongseng_4,
+            style: style_PoligonGongseng_4_0,
+        });
+        bounds_group.addLayer(layer_PoligonGongseng_4);
+        map.addLayer(layer_PoligonGongseng_4);
+        function pop_PoligonSemaya_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">id</th>\
+                        <td class="visible-with-data" id="id">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Luas</th>\
+                        <td class="visible-with-data" id="Luas">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">JmlPend</th>\
+                        <td class="visible-with-data" id="JmlPend">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonSemaya_5_0() {
+            return {
+                pane: 'pane_PoligonSemaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,135,135,0.6941176470588235)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonSemaya_5');
+        map.getPane('pane_PoligonSemaya_5').style.zIndex = 405;
+        map.getPane('pane_PoligonSemaya_5').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonSemaya_5 = new L.geoJson(json_PoligonSemaya_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonSemaya_5',
+            layerName: 'layer_PoligonSemaya_5',
+            pane: 'pane_PoligonSemaya_5',
+            onEachFeature: pop_PoligonSemaya_5,
+            style: style_PoligonSemaya_5_0,
+        });
+        bounds_group.addLayer(layer_PoligonSemaya_5);
+        map.addLayer(layer_PoligonSemaya_5);
+        function pop_BatasDesaMangli_6(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_BatasDesaMangli_6_0() {
+            return {
+                pane: 'pane_BatasDesaMangli_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,161,37,0.5764705882352941)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_BatasDesaMangli_6');
+        map.getPane('pane_BatasDesaMangli_6').style.zIndex = 406;
+        map.getPane('pane_BatasDesaMangli_6').style['mix-blend-mode'] = 'normal';
+        var layer_BatasDesaMangli_6 = new L.geoJson(json_BatasDesaMangli_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_BatasDesaMangli_6',
+            layerName: 'layer_BatasDesaMangli_6',
+            pane: 'pane_BatasDesaMangli_6',
+            onEachFeature: pop_BatasDesaMangli_6,
+            style: style_BatasDesaMangli_6_0,
+        });
+        bounds_group.addLayer(layer_BatasDesaMangli_6);
+        map.addLayer(layer_BatasDesaMangli_6);
+        function pop_BatasDesaKalimas_7(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_BatasDesaKalimas_7_0() {
+            return {
+                pane: 'pane_BatasDesaKalimas_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,129,255,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_BatasDesaKalimas_7');
+        map.getPane('pane_BatasDesaKalimas_7').style.zIndex = 407;
+        map.getPane('pane_BatasDesaKalimas_7').style['mix-blend-mode'] = 'normal';
+        var layer_BatasDesaKalimas_7 = new L.geoJson(json_BatasDesaKalimas_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_BatasDesaKalimas_7',
+            layerName: 'layer_BatasDesaKalimas_7',
+            pane: 'pane_BatasDesaKalimas_7',
+            onEachFeature: pop_BatasDesaKalimas_7,
+            style: style_BatasDesaKalimas_7_0,
+        });
+        bounds_group.addLayer(layer_BatasDesaKalimas_7);
+        map.addLayer(layer_BatasDesaKalimas_7);
+        function pop_PoligonRembul_8(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonRembul_8_0() {
+            return {
+                pane: 'pane_PoligonRembul_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(190,149,0,0.48627450980392156)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonRembul_8');
+        map.getPane('pane_PoligonRembul_8').style.zIndex = 408;
+        map.getPane('pane_PoligonRembul_8').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonRembul_8 = new L.geoJson(json_PoligonRembul_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonRembul_8',
+            layerName: 'layer_PoligonRembul_8',
+            pane: 'pane_PoligonRembul_8',
+            onEachFeature: pop_PoligonRembul_8,
+            style: style_PoligonRembul_8_0,
+        });
+        bounds_group.addLayer(layer_PoligonRembul_8);
+        map.addLayer(layer_PoligonRembul_8);
+        function pop_PoligonKarangmoncol_9(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonKarangmoncol_9_0() {
+            return {
+                pane: 'pane_PoligonKarangmoncol_9',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(246,250,22,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonKarangmoncol_9');
+        map.getPane('pane_PoligonKarangmoncol_9').style.zIndex = 409;
+        map.getPane('pane_PoligonKarangmoncol_9').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonKarangmoncol_9 = new L.geoJson(json_PoligonKarangmoncol_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonKarangmoncol_9',
+            layerName: 'layer_PoligonKarangmoncol_9',
+            pane: 'pane_PoligonKarangmoncol_9',
+            onEachFeature: pop_PoligonKarangmoncol_9,
+            style: style_PoligonKarangmoncol_9_0,
+        });
+        bounds_group.addLayer(layer_PoligonKarangmoncol_9);
+        map.addLayer(layer_PoligonKarangmoncol_9);
+        function pop_PoligonRandudongkal_10(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonRandudongkal_10_0() {
+            return {
+                pane: 'pane_PoligonRandudongkal_10',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(250,143,22,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonRandudongkal_10');
+        map.getPane('pane_PoligonRandudongkal_10').style.zIndex = 410;
+        map.getPane('pane_PoligonRandudongkal_10').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonRandudongkal_10 = new L.geoJson(json_PoligonRandudongkal_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonRandudongkal_10',
+            layerName: 'layer_PoligonRandudongkal_10',
+            pane: 'pane_PoligonRandudongkal_10',
+            onEachFeature: pop_PoligonRandudongkal_10,
+            style: style_PoligonRandudongkal_10_0,
+        });
+        bounds_group.addLayer(layer_PoligonRandudongkal_10);
+        map.addLayer(layer_PoligonRandudongkal_10);
+        function pop_PoligonKreyo_11(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonKreyo_11_0() {
+            return {
+                pane: 'pane_PoligonKreyo_11',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(0,228,228,0.43529411764705883)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonKreyo_11');
+        map.getPane('pane_PoligonKreyo_11').style.zIndex = 411;
+        map.getPane('pane_PoligonKreyo_11').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonKreyo_11 = new L.geoJson(json_PoligonKreyo_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonKreyo_11',
+            layerName: 'layer_PoligonKreyo_11',
+            pane: 'pane_PoligonKreyo_11',
+            onEachFeature: pop_PoligonKreyo_11,
+            style: style_PoligonKreyo_11_0,
+        });
+        bounds_group.addLayer(layer_PoligonKreyo_11);
+        map.addLayer(layer_PoligonKreyo_11);
+        function pop_PoligonPenusupan_12(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonPenusupan_12_0() {
+            return {
+                pane: 'pane_PoligonPenusupan_12',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(9,175,225,0.49019607843137253)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonPenusupan_12');
+        map.getPane('pane_PoligonPenusupan_12').style.zIndex = 412;
+        map.getPane('pane_PoligonPenusupan_12').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonPenusupan_12 = new L.geoJson(json_PoligonPenusupan_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonPenusupan_12',
+            layerName: 'layer_PoligonPenusupan_12',
+            pane: 'pane_PoligonPenusupan_12',
+            onEachFeature: pop_PoligonPenusupan_12,
+            style: style_PoligonPenusupan_12_0,
+        });
+        bounds_group.addLayer(layer_PoligonPenusupan_12);
+        map.addLayer(layer_PoligonPenusupan_12);
+        function pop_PoligonBanjaranyar_13(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonBanjaranyar_13_0() {
+            return {
+                pane: 'pane_PoligonBanjaranyar_13',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(132,79,255,0.5490196078431373)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonBanjaranyar_13');
+        map.getPane('pane_PoligonBanjaranyar_13').style.zIndex = 413;
+        map.getPane('pane_PoligonBanjaranyar_13').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonBanjaranyar_13 = new L.geoJson(json_PoligonBanjaranyar_13, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonBanjaranyar_13',
+            layerName: 'layer_PoligonBanjaranyar_13',
+            pane: 'pane_PoligonBanjaranyar_13',
+            onEachFeature: pop_PoligonBanjaranyar_13,
+            style: style_PoligonBanjaranyar_13_0,
+        });
+        bounds_group.addLayer(layer_PoligonBanjaranyar_13);
+        map.addLayer(layer_PoligonBanjaranyar_13);
+        function pop_PoligonGembyang_14(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonGembyang_14_0() {
+            return {
+                pane: 'pane_PoligonGembyang_14',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(226,30,50,0.48627450980392156)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonGembyang_14');
+        map.getPane('pane_PoligonGembyang_14').style.zIndex = 414;
+        map.getPane('pane_PoligonGembyang_14').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonGembyang_14 = new L.geoJson(json_PoligonGembyang_14, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonGembyang_14',
+            layerName: 'layer_PoligonGembyang_14',
+            pane: 'pane_PoligonGembyang_14',
+            onEachFeature: pop_PoligonGembyang_14,
+            style: style_PoligonGembyang_14_0,
+        });
+        bounds_group.addLayer(layer_PoligonGembyang_14);
+        map.addLayer(layer_PoligonGembyang_14);
+        function pop_PoligonMejagong_15(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonMejagong_15_0() {
+            return {
+                pane: 'pane_PoligonMejagong_15',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(132,79,255,0.5450980392156862)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonMejagong_15');
+        map.getPane('pane_PoligonMejagong_15').style.zIndex = 415;
+        map.getPane('pane_PoligonMejagong_15').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonMejagong_15 = new L.geoJson(json_PoligonMejagong_15, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonMejagong_15',
+            layerName: 'layer_PoligonMejagong_15',
+            pane: 'pane_PoligonMejagong_15',
+            onEachFeature: pop_PoligonMejagong_15,
+            style: style_PoligonMejagong_15_0,
+        });
+        bounds_group.addLayer(layer_PoligonMejagong_15);
+        map.addLayer(layer_PoligonMejagong_15);
+        function pop_PoligonKecepit_16(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonKecepit_16_0() {
+            return {
+                pane: 'pane_PoligonKecepit_16',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,135,79,0.5490196078431373)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonKecepit_16');
+        map.getPane('pane_PoligonKecepit_16').style.zIndex = 416;
+        map.getPane('pane_PoligonKecepit_16').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonKecepit_16 = new L.geoJson(json_PoligonKecepit_16, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonKecepit_16',
+            layerName: 'layer_PoligonKecepit_16',
+            pane: 'pane_PoligonKecepit_16',
+            onEachFeature: pop_PoligonKecepit_16,
+            style: style_PoligonKecepit_16_0,
+        });
+        bounds_group.addLayer(layer_PoligonKecepit_16);
+        map.addLayer(layer_PoligonKecepit_16);
+        function pop_PoligonTanahbaya_17(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonTanahbaya_17_0() {
+            return {
+                pane: 'pane_PoligonTanahbaya_17',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(252,124,224,0.7137254901960784)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonTanahbaya_17');
+        map.getPane('pane_PoligonTanahbaya_17').style.zIndex = 417;
+        map.getPane('pane_PoligonTanahbaya_17').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonTanahbaya_17 = new L.geoJson(json_PoligonTanahbaya_17, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonTanahbaya_17',
+            layerName: 'layer_PoligonTanahbaya_17',
+            pane: 'pane_PoligonTanahbaya_17',
+            onEachFeature: pop_PoligonTanahbaya_17,
+            style: style_PoligonTanahbaya_17_0,
+        });
+        bounds_group.addLayer(layer_PoligonTanahbaya_17);
+        map.addLayer(layer_PoligonTanahbaya_17);
+        function pop_PoligonDesaLodaya_18(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonDesaLodaya_18_0() {
+            return {
+                pane: 'pane_PoligonDesaLodaya_18',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(150,248,21,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonDesaLodaya_18');
+        map.getPane('pane_PoligonDesaLodaya_18').style.zIndex = 418;
+        map.getPane('pane_PoligonDesaLodaya_18').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonDesaLodaya_18 = new L.geoJson(json_PoligonDesaLodaya_18, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonDesaLodaya_18',
+            layerName: 'layer_PoligonDesaLodaya_18',
+            pane: 'pane_PoligonDesaLodaya_18',
+            onEachFeature: pop_PoligonDesaLodaya_18,
+            style: style_PoligonDesaLodaya_18_0,
+        });
+        bounds_group.addLayer(layer_PoligonDesaLodaya_18);
+        map.addLayer(layer_PoligonDesaLodaya_18);
+        function pop_BatasDesaKalitorong_19(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_BatasDesaKalitorong_19_0() {
+            return {
+                pane: 'pane_BatasDesaKalitorong_19',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,129,212,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_BatasDesaKalitorong_19');
+        map.getPane('pane_BatasDesaKalitorong_19').style.zIndex = 419;
+        map.getPane('pane_BatasDesaKalitorong_19').style['mix-blend-mode'] = 'normal';
+        var layer_BatasDesaKalitorong_19 = new L.geoJson(json_BatasDesaKalitorong_19, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_BatasDesaKalitorong_19',
+            layerName: 'layer_BatasDesaKalitorong_19',
+            pane: 'pane_BatasDesaKalitorong_19',
+            onEachFeature: pop_BatasDesaKalitorong_19,
+            style: style_BatasDesaKalitorong_19_0,
+        });
+        bounds_group.addLayer(layer_BatasDesaKalitorong_19);
+        map.addLayer(layer_BatasDesaKalitorong_19);
+        function pop_PointKecamatan_20(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointKecamatan_20_0() {
+            return {
+                pane: 'pane_PointKecamatan_20',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/PointKecamatan_20.svg',
+            iconSize: [22.799999999999997, 22.799999999999997]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointKecamatan_20');
+        map.getPane('pane_PointKecamatan_20').style.zIndex = 420;
+        map.getPane('pane_PointKecamatan_20').style['mix-blend-mode'] = 'normal';
+        var layer_PointKecamatan_20 = new L.geoJson(json_PointKecamatan_20, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointKecamatan_20',
+            layerName: 'layer_PointKecamatan_20',
+            pane: 'pane_PointKecamatan_20',
+            onEachFeature: pop_PointKecamatan_20,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_PointKecamatan_20_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointKecamatan_20);
+        map.addLayer(layer_PointKecamatan_20);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 19 && map.getZoom() >= 12) {
+                map.addLayer(layer_PointKecamatan_20);
+            } else if (map.getZoom() > 19 || map.getZoom() < 12) {
+                map.removeLayer(layer_PointKecamatan_20);
+            }
+        });
+            if (map.getZoom() <= 19 && map.getZoom() >= 12) {
+                map.addLayer(layer_PointKecamatan_20);
+            } else if (map.getZoom() > 19 || map.getZoom() < 12) {
+                map.removeLayer(layer_PointKecamatan_20);
+            }
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+        {label: '<b>Point</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/PointKecamatan_20.png" /> Point Kecamatan', layer: layer_PointKecamatan_20},]},
+            {label: '<img src="legend/BatasDesaKalitorong_19.png" /> Batas Desa Kalitorong', layer: layer_BatasDesaKalitorong_19},
+            {label: '<img src="legend/PoligonDesaLodaya_18.png" /> Poligon Desa Lodaya', layer: layer_PoligonDesaLodaya_18},
+            {label: '<img src="legend/PoligonTanahbaya_17.png" /> Poligon Tanahbaya', layer: layer_PoligonTanahbaya_17},
+            {label: '<img src="legend/PoligonKecepit_16.png" /> Poligon Kecepit', layer: layer_PoligonKecepit_16},
+            {label: '<img src="legend/PoligonMejagong_15.png" /> Poligon Mejagong', layer: layer_PoligonMejagong_15},
+            {label: '<img src="legend/PoligonGembyang_14.png" /> Poligon Gembyang', layer: layer_PoligonGembyang_14},
+            {label: '<img src="legend/PoligonBanjaranyar_13.png" /> Poligon Banjaranyar', layer: layer_PoligonBanjaranyar_13},
+            {label: '<img src="legend/PoligonPenusupan_12.png" /> Poligon Penusupan', layer: layer_PoligonPenusupan_12},
+            {label: '<img src="legend/PoligonKreyo_11.png" /> Poligon Kreyo', layer: layer_PoligonKreyo_11},
+            {label: '<img src="legend/PoligonRandudongkal_10.png" /> Poligon Randudongkal', layer: layer_PoligonRandudongkal_10},
+            {label: '<img src="legend/PoligonKarangmoncol_9.png" /> Poligon Karangmoncol', layer: layer_PoligonKarangmoncol_9},
+            {label: '<img src="legend/PoligonRembul_8.png" /> Poligon Rembul', layer: layer_PoligonRembul_8},
+            {label: '<img src="legend/BatasDesaKalimas_7.png" /> Batas Desa Kalimas', layer: layer_BatasDesaKalimas_7},
+            {label: '<img src="legend/BatasDesaMangli_6.png" /> Batas Desa Mangli', layer: layer_BatasDesaMangli_6},
+            {label: '<img src="legend/PoligonSemaya_5.png" /> Poligon Semaya', layer: layer_PoligonSemaya_5},
+            {label: '<img src="legend/PoligonGongseng_4.png" /> Poligon Gongseng', layer: layer_PoligonGongseng_4},
+            {label: '<img src="legend/poligonKejene_3.png" /> poligon Kejene', layer: layer_poligonKejene_3},
+            {label: '<img src="legend/PoligonSemingkir_2.png" /> Poligon Semingkir', layer: layer_PoligonSemingkir_2},
+            {label: '<img src="legend/PoligonBatasKecamatan_1.png" /> Poligon Batas Kecamatan', layer: layer_PoligonBatasKecamatan_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_PoligonSemingkir_2.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonSemingkir_2'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_poligonKejene_3.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_poligonKejene_3'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonGongseng_4.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonGongseng_4'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonSemaya_5.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonSemaya_5'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_BatasDesaMangli_6.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_BatasDesaMangli_6'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_BatasDesaKalimas_7.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_BatasDesaKalimas_7'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonRembul_8.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonRembul_8'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonKarangmoncol_9.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonKarangmoncol_9'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonRandudongkal_10.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonRandudongkal_10'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonKreyo_11.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #fff7f7; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonKreyo_11'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonPenusupan_12.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonPenusupan_12'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonGembyang_14.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonGembyang_14'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonMejagong_15.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonMejagong_15'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonKecepit_16.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonKecepit_16'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonTanahbaya_17.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonTanahbaya_17'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PoligonDesaLodaya_18.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PoligonDesaLodaya_18'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_BatasDesaKalitorong_19.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_BatasDesaKalitorong_19'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        resetLabels([layer_PoligonSemingkir_2,layer_poligonKejene_3,layer_PoligonGongseng_4,layer_PoligonSemaya_5,layer_BatasDesaMangli_6,layer_BatasDesaKalimas_7,layer_PoligonRembul_8,layer_PoligonKarangmoncol_9,layer_PoligonRandudongkal_10,layer_PoligonKreyo_11,layer_PoligonPenusupan_12,layer_PoligonBanjaranyar_13,layer_PoligonGembyang_14,layer_PoligonMejagong_15,layer_PoligonKecepit_16,layer_PoligonTanahbaya_17,layer_PoligonDesaLodaya_18,layer_BatasDesaKalitorong_19,layer_PointKecamatan_20]);
+        map.on("zoomend", function(){
+            resetLabels([layer_PoligonSemingkir_2,layer_poligonKejene_3,layer_PoligonGongseng_4,layer_PoligonSemaya_5,layer_BatasDesaMangli_6,layer_BatasDesaKalimas_7,layer_PoligonRembul_8,layer_PoligonKarangmoncol_9,layer_PoligonRandudongkal_10,layer_PoligonKreyo_11,layer_PoligonPenusupan_12,layer_PoligonBanjaranyar_13,layer_PoligonGembyang_14,layer_PoligonMejagong_15,layer_PoligonKecepit_16,layer_PoligonTanahbaya_17,layer_PoligonDesaLodaya_18,layer_BatasDesaKalitorong_19,layer_PointKecamatan_20]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_PoligonSemingkir_2,layer_poligonKejene_3,layer_PoligonGongseng_4,layer_PoligonSemaya_5,layer_BatasDesaMangli_6,layer_BatasDesaKalimas_7,layer_PoligonRembul_8,layer_PoligonKarangmoncol_9,layer_PoligonRandudongkal_10,layer_PoligonKreyo_11,layer_PoligonPenusupan_12,layer_PoligonBanjaranyar_13,layer_PoligonGembyang_14,layer_PoligonMejagong_15,layer_PoligonKecepit_16,layer_PoligonTanahbaya_17,layer_PoligonDesaLodaya_18,layer_BatasDesaKalitorong_19,layer_PointKecamatan_20]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_PoligonSemingkir_2,layer_poligonKejene_3,layer_PoligonGongseng_4,layer_PoligonSemaya_5,layer_BatasDesaMangli_6,layer_BatasDesaKalimas_7,layer_PoligonRembul_8,layer_PoligonKarangmoncol_9,layer_PoligonRandudongkal_10,layer_PoligonKreyo_11,layer_PoligonPenusupan_12,layer_PoligonBanjaranyar_13,layer_PoligonGembyang_14,layer_PoligonMejagong_15,layer_PoligonKecepit_16,layer_PoligonTanahbaya_17,layer_PoligonDesaLodaya_18,layer_BatasDesaKalitorong_19,layer_PointKecamatan_20]);
+        });
+        </script>        
+    </body>
+</html>

@@ -1,0 +1,1 @@
+var json_PointBalaiDesaKalitorong_12 = {"type":"FeatureCollection","name":"PointBalaiDesaKalitorong_12","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"id":"1","Nama":"Balai Desa Kalitorong"},"geometry":{"type":"Point","coordinates":[109.32756931929589,-7.059028498061183]}}]}

@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/PoligonDesaLodaya_1.js"></script>
+        <script src="data/SungaiLodaya_2.js"></script>
+        <script src="data/JalanDesaLodaya_3.js"></script>
+        <script src="data/RWLodaya_4.js"></script>
+        <script src="data/RTlodaya_5.js"></script>
+        <script src="data/PoligonsawahLodaya_6.js"></script>
+        <script src="data/JalanKecamatanLodaya_7.js"></script>
+        <script src="data/PoligonMakamLodaya_8.js"></script>
+        <script src="data/LapanganLodaya_9.js"></script>
+        <script src="data/LineKecamatan_10.js"></script>
+        <script src="data/PointLodaya_11.js"></script>
+        <script src="data/PointBalaiDesaLodaya_12.js"></script>
+        <script>
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-7.100070842449313,109.25764608295174],[-7.046946266107897,109.3674295109837]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_GoogleSatellite_0');
+        map.getPane('pane_GoogleSatellite_0').style.zIndex = 400;
+        var layer_GoogleSatellite_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleSatellite_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+        });
+        layer_GoogleSatellite_0;
+        map.addLayer(layer_GoogleSatellite_0);
+        function pop_PoligonDesaLodaya_1(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Luas'] !== null ? autolinker.link(String(feature.properties['Luas']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['JmlPend'] !== null ? autolinker.link(String(feature.properties['JmlPend']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonDesaLodaya_1_0() {
+            return {
+                pane: 'pane_PoligonDesaLodaya_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,129,255,0.5803921568627451)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonDesaLodaya_1');
+        map.getPane('pane_PoligonDesaLodaya_1').style.zIndex = 401;
+        map.getPane('pane_PoligonDesaLodaya_1').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonDesaLodaya_1 = new L.geoJson(json_PoligonDesaLodaya_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonDesaLodaya_1',
+            layerName: 'layer_PoligonDesaLodaya_1',
+            pane: 'pane_PoligonDesaLodaya_1',
+            onEachFeature: pop_PoligonDesaLodaya_1,
+            style: style_PoligonDesaLodaya_1_0,
+        });
+        bounds_group.addLayer(layer_PoligonDesaLodaya_1);
+        map.addLayer(layer_PoligonDesaLodaya_1);
+        function pop_SungaiLodaya_2(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_SungaiLodaya_2_0() {
+            return {
+                pane: 'pane_SungaiLodaya_2',
+                opacity: 1,
+                color: 'rgba(18,144,235,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_SungaiLodaya_2');
+        map.getPane('pane_SungaiLodaya_2').style.zIndex = 402;
+        map.getPane('pane_SungaiLodaya_2').style['mix-blend-mode'] = 'normal';
+        var layer_SungaiLodaya_2 = new L.geoJson(json_SungaiLodaya_2, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_SungaiLodaya_2',
+            layerName: 'layer_SungaiLodaya_2',
+            pane: 'pane_SungaiLodaya_2',
+            onEachFeature: pop_SungaiLodaya_2,
+            style: style_SungaiLodaya_2_0,
+        });
+        bounds_group.addLayer(layer_SungaiLodaya_2);
+        map.addLayer(layer_SungaiLodaya_2);
+        function pop_JalanDesaLodaya_3(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_JalanDesaLodaya_3_0() {
+            return {
+                pane: 'pane_JalanDesaLodaya_3',
+                opacity: 1,
+                color: 'rgba(161,154,148,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_JalanDesaLodaya_3');
+        map.getPane('pane_JalanDesaLodaya_3').style.zIndex = 403;
+        map.getPane('pane_JalanDesaLodaya_3').style['mix-blend-mode'] = 'normal';
+        var layer_JalanDesaLodaya_3 = new L.geoJson(json_JalanDesaLodaya_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_JalanDesaLodaya_3',
+            layerName: 'layer_JalanDesaLodaya_3',
+            pane: 'pane_JalanDesaLodaya_3',
+            onEachFeature: pop_JalanDesaLodaya_3,
+            style: style_JalanDesaLodaya_3_0,
+        });
+        bounds_group.addLayer(layer_JalanDesaLodaya_3);
+        map.addLayer(layer_JalanDesaLodaya_3);
+        function pop_RWLodaya_4(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RWLodaya_4_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RW 1':
+                    return {
+                pane: 'pane_RWLodaya_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(133,255,220,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RW 2':
+                    return {
+                pane: 'pane_RWLodaya_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,168,58,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RWLodaya_4');
+        map.getPane('pane_RWLodaya_4').style.zIndex = 404;
+        map.getPane('pane_RWLodaya_4').style['mix-blend-mode'] = 'normal';
+        var layer_RWLodaya_4 = new L.geoJson(json_RWLodaya_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RWLodaya_4',
+            layerName: 'layer_RWLodaya_4',
+            pane: 'pane_RWLodaya_4',
+            onEachFeature: pop_RWLodaya_4,
+            style: style_RWLodaya_4_0,
+        });
+        bounds_group.addLayer(layer_RWLodaya_4);
+        map.addLayer(layer_RWLodaya_4);
+        function pop_RTlodaya_5(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RTlodaya_5_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RT 1 RW 1':
+                    return {
+                pane: 'pane_RTlodaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(206,95,81,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 1 RW 2':
+                    return {
+                pane: 'pane_RTlodaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(224,238,122,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 1':
+                    return {
+                pane: 'pane_RTlodaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(238,119,204,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 2 RW 2':
+                    return {
+                pane: 'pane_RTlodaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(74,242,211,1.0)',
+                interactive: true,
+            }
+                    break;
+                case 'RT 3 RW 1':
+                    return {
+                pane: 'pane_RTlodaya_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,169,32,1.0)',
+                interactive: true,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RTlodaya_5');
+        map.getPane('pane_RTlodaya_5').style.zIndex = 405;
+        map.getPane('pane_RTlodaya_5').style['mix-blend-mode'] = 'normal';
+        var layer_RTlodaya_5 = new L.geoJson(json_RTlodaya_5, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_RTlodaya_5',
+            layerName: 'layer_RTlodaya_5',
+            pane: 'pane_RTlodaya_5',
+            onEachFeature: pop_RTlodaya_5,
+            style: style_RTlodaya_5_0,
+        });
+        bounds_group.addLayer(layer_RTlodaya_5);
+        map.addLayer(layer_RTlodaya_5);
+        function pop_PoligonsawahLodaya_6(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonsawahLodaya_6_0() {
+            return {
+                pane: 'pane_PoligonsawahLodaya_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(65,242,29,0.30980392156862746)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonsawahLodaya_6');
+        map.getPane('pane_PoligonsawahLodaya_6').style.zIndex = 406;
+        map.getPane('pane_PoligonsawahLodaya_6').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonsawahLodaya_6 = new L.geoJson(json_PoligonsawahLodaya_6, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonsawahLodaya_6',
+            layerName: 'layer_PoligonsawahLodaya_6',
+            pane: 'pane_PoligonsawahLodaya_6',
+            onEachFeature: pop_PoligonsawahLodaya_6,
+            style: style_PoligonsawahLodaya_6_0,
+        });
+        bounds_group.addLayer(layer_PoligonsawahLodaya_6);
+        map.addLayer(layer_PoligonsawahLodaya_6);
+        function pop_JalanKecamatanLodaya_7(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_JalanKecamatanLodaya_7_0() {
+            return {
+                pane: 'pane_JalanKecamatanLodaya_7',
+                opacity: 1,
+                color: 'rgba(225,237,4,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_JalanKecamatanLodaya_7');
+        map.getPane('pane_JalanKecamatanLodaya_7').style.zIndex = 407;
+        map.getPane('pane_JalanKecamatanLodaya_7').style['mix-blend-mode'] = 'normal';
+        var layer_JalanKecamatanLodaya_7 = new L.geoJson(json_JalanKecamatanLodaya_7, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_JalanKecamatanLodaya_7',
+            layerName: 'layer_JalanKecamatanLodaya_7',
+            pane: 'pane_JalanKecamatanLodaya_7',
+            onEachFeature: pop_JalanKecamatanLodaya_7,
+            style: style_JalanKecamatanLodaya_7_0,
+        });
+        bounds_group.addLayer(layer_JalanKecamatanLodaya_7);
+        map.addLayer(layer_JalanKecamatanLodaya_7);
+        function pop_PoligonMakamLodaya_8(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td class="visible-with-data" id="id" colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PoligonMakamLodaya_8_0() {
+            return {
+                pane: 'pane_PoligonMakamLodaya_8',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(205,160,47,0.6)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PoligonMakamLodaya_8');
+        map.getPane('pane_PoligonMakamLodaya_8').style.zIndex = 408;
+        map.getPane('pane_PoligonMakamLodaya_8').style['mix-blend-mode'] = 'normal';
+        var layer_PoligonMakamLodaya_8 = new L.geoJson(json_PoligonMakamLodaya_8, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PoligonMakamLodaya_8',
+            layerName: 'layer_PoligonMakamLodaya_8',
+            pane: 'pane_PoligonMakamLodaya_8',
+            onEachFeature: pop_PoligonMakamLodaya_8,
+            style: style_PoligonMakamLodaya_8_0,
+        });
+        bounds_group.addLayer(layer_PoligonMakamLodaya_8);
+        map.addLayer(layer_PoligonMakamLodaya_8);
+        function pop_LapanganLodaya_9(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LapanganLodaya_9_0() {
+            return {
+                pane: 'pane_LapanganLodaya_9',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(157,103,3,0.7019607843137254)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LapanganLodaya_9');
+        map.getPane('pane_LapanganLodaya_9').style.zIndex = 409;
+        map.getPane('pane_LapanganLodaya_9').style['mix-blend-mode'] = 'normal';
+        var layer_LapanganLodaya_9 = new L.geoJson(json_LapanganLodaya_9, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LapanganLodaya_9',
+            layerName: 'layer_LapanganLodaya_9',
+            pane: 'pane_LapanganLodaya_9',
+            onEachFeature: pop_LapanganLodaya_9,
+            style: style_LapanganLodaya_9_0,
+        });
+        bounds_group.addLayer(layer_LapanganLodaya_9);
+        map.addLayer(layer_LapanganLodaya_9);
+        function pop_LineKecamatan_10(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_LineKecamatan_10_0() {
+            return {
+                pane: 'pane_LineKecamatan_10',
+                opacity: 1,
+                color: 'rgba(225,237,4,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 1,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_LineKecamatan_10');
+        map.getPane('pane_LineKecamatan_10').style.zIndex = 410;
+        map.getPane('pane_LineKecamatan_10').style['mix-blend-mode'] = 'normal';
+        var layer_LineKecamatan_10 = new L.geoJson(json_LineKecamatan_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_LineKecamatan_10',
+            layerName: 'layer_LineKecamatan_10',
+            pane: 'pane_LineKecamatan_10',
+            onEachFeature: pop_LineKecamatan_10,
+            style: style_LineKecamatan_10_0,
+        });
+        bounds_group.addLayer(layer_LineKecamatan_10);
+        map.addLayer(layer_LineKecamatan_10);
+        function pop_PointLodaya_11(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td class="visible-with-data" id="Nama" colspan="2"><strong>Nama</strong><br />' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointLodaya_11_0() {
+            return {
+                pane: 'pane_PointLodaya_11',
+                radius: 2.4,
+                opacity: 1,
+                color: 'rgba(255,255,255,0.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(71,129,255,0.45098039215686275)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointLodaya_11');
+        map.getPane('pane_PointLodaya_11').style.zIndex = 411;
+        map.getPane('pane_PointLodaya_11').style['mix-blend-mode'] = 'normal';
+        var layer_PointLodaya_11 = new L.geoJson(json_PointLodaya_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointLodaya_11',
+            layerName: 'layer_PointLodaya_11',
+            pane: 'pane_PointLodaya_11',
+            onEachFeature: pop_PointLodaya_11,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_PointLodaya_11_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointLodaya_11);
+        map.addLayer(layer_PointLodaya_11);
+        function pop_PointBalaiDesaLodaya_12(feature, layer) {
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td class="visible-with-data" id="Nama" colspan="2"><strong>Nama</strong><br />' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointBalaiDesaLodaya_12_0() {
+            return {
+                pane: 'pane_PointBalaiDesaLodaya_12',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/PointBalaiDesaLodaya_12.svg',
+            iconSize: [19.0, 19.0]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointBalaiDesaLodaya_12');
+        map.getPane('pane_PointBalaiDesaLodaya_12').style.zIndex = 412;
+        map.getPane('pane_PointBalaiDesaLodaya_12').style['mix-blend-mode'] = 'normal';
+        var layer_PointBalaiDesaLodaya_12 = new L.geoJson(json_PointBalaiDesaLodaya_12, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointBalaiDesaLodaya_12',
+            layerName: 'layer_PointBalaiDesaLodaya_12',
+            pane: 'pane_PointBalaiDesaLodaya_12',
+            onEachFeature: pop_PointBalaiDesaLodaya_12,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_PointBalaiDesaLodaya_12_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointBalaiDesaLodaya_12);
+        map.addLayer(layer_PointBalaiDesaLodaya_12);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_SungaiLodaya_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_SungaiLodaya_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JalanDesaLodaya_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JalanDesaLodaya_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_RWLodaya_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_RWLodaya_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RTlodaya_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RTlodaya_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonsawahLodaya_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonsawahLodaya_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JalanKecamatanLodaya_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JalanKecamatanLodaya_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonMakamLodaya_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonMakamLodaya_8);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_LapanganLodaya_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_LapanganLodaya_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineKecamatan_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineKecamatan_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_PointLodaya_11);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_PointLodaya_11);
+            }
+        });
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_SungaiLodaya_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_SungaiLodaya_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JalanDesaLodaya_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JalanDesaLodaya_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_RWLodaya_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_RWLodaya_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RTlodaya_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RTlodaya_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonsawahLodaya_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonsawahLodaya_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JalanKecamatanLodaya_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JalanKecamatanLodaya_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_PoligonMakamLodaya_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_PoligonMakamLodaya_8);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 14) {
+                map.addLayer(layer_LapanganLodaya_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 14) {
+                map.removeLayer(layer_LapanganLodaya_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_LineKecamatan_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_LineKecamatan_10);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_PointLodaya_11);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_PointLodaya_11);
+            }
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&",
+        "France BAN": "https://api-adresse.data.gouv.fr/search/?"}
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"],
+            feedbackLabel: '',
+            position: 'topleft',
+            includePosition: true,
+            initial: true,
+            // resultsHandler: myHandler,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius="10px"
+        // Create a variable to store the geoJSON data
+        var x = null;
+        // Create a variable to store the marker
+        var marker = null;
+        // Add an event listener to the Photon control to create a marker from the returned geoJSON data
+        var z = null;
+        photonControl.on('selected', function(e) {
+            console.log(photonControl.search.resultsContainer);
+            if (x != null) {
+                map.removeLayer(obj3.marker);
+                map.removeLayer(x);
+            }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined'? e.choice.properties.display_name : e.choice.properties.label;
+            console.log(e);
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search")
+        search.style.display = "flex";
+        search.style.backgroundColor="rgba(255,255,255,0.5)" 
+
+        // Create the new button element
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+
+        // Insert the button at the beginning of the search control
+        search.insertBefore(button, search.firstChild);
+        last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function (e) {
+            if (last.style.display === "none") {
+                last.style.display = "block";
+            } else {
+                last.style.display = "none";
+            }
+        });
+        var overlaysTree = [
+        {label: '<b>Point</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/PointBalaiDesaLodaya_12.png" /> Point Balai Desa Lodaya', layer: layer_PointBalaiDesaLodaya_12},
+            {label: '<img src="legend/PointLodaya_11.png" /> Point Lodaya', layer: layer_PointLodaya_11},]},
+            {label: '<img src="legend/LineKecamatan_10.png" /> Line Kecamatan', layer: layer_LineKecamatan_10},
+        {label: '<b>Lapangan</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/LapanganLodaya_9.png" /> Lapangan Lodaya', layer: layer_LapanganLodaya_9},]},
+        {label: '<b>Makam</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/PoligonMakamLodaya_8.png" /> Poligon Makam Lodaya', layer: layer_PoligonMakamLodaya_8},]},
+            {label: '<img src="legend/JalanKecamatanLodaya_7.png" /> Jalan Kecamatan Lodaya', layer: layer_JalanKecamatanLodaya_7},
+        {label: '<b>Sawah</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/PoligonsawahLodaya_6.png" /> Poligon sawah Lodaya', layer: layer_PoligonsawahLodaya_6},]},
+            {label: 'RT lodaya<br /><table><tr><td style="text-align: center;"><img src="legend/RTlodaya_5_RT1RW10.png" /></td><td>RT 1 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTlodaya_5_RT1RW21.png" /></td><td>RT 1 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTlodaya_5_RT2RW12.png" /></td><td>RT 2 RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RTlodaya_5_RT2RW23.png" /></td><td>RT 2 RW 2</td></tr><tr><td style="text-align: center;"><img src="legend/RTlodaya_5_RT3RW14.png" /></td><td>RT 3 RW 1</td></tr></table>', layer: layer_RTlodaya_5},
+            {label: 'RW Lodaya<br /><table><tr><td style="text-align: center;"><img src="legend/RWLodaya_4_RW10.png" /></td><td>RW 1</td></tr><tr><td style="text-align: center;"><img src="legend/RWLodaya_4_RW21.png" /></td><td>RW 2</td></tr></table>', layer: layer_RWLodaya_4},
+        {label: '<b>Jalan</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/JalanDesaLodaya_3.png" /> Jalan Desa Lodaya', layer: layer_JalanDesaLodaya_3},]},
+        {label: '<b>Sungai</b>',  selectAllCheckbox: true, children: [
+            {label: '<img src="legend/SungaiLodaya_2.png" /> Sungai Lodaya', layer: layer_SungaiLodaya_2},]},
+            {label: '<img src="legend/PoligonDesaLodaya_1.png" /> Poligon Desa Lodaya', layer: layer_PoligonDesaLodaya_1},
+            {label: "Google Satellite", layer: layer_GoogleSatellite_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_RWLodaya_4.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RWLodaya_4'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RTlodaya_5.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 10pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RTlodaya_5'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PointBalaiDesaLodaya_12.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #ffffff; font-size: 8pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PointBalaiDesaLodaya_12'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        map.addControl(new L.Control.Search({
+            layer: layer_PointLodaya_11,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'Nama'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        resetLabels([layer_PoligonDesaLodaya_1,layer_RWLodaya_4,layer_RTlodaya_5,layer_PointLodaya_11,layer_PointBalaiDesaLodaya_12]);
+        map.on("zoomend", function(){
+            resetLabels([layer_PoligonDesaLodaya_1,layer_RWLodaya_4,layer_RTlodaya_5,layer_PointLodaya_11,layer_PointBalaiDesaLodaya_12]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_PoligonDesaLodaya_1,layer_RWLodaya_4,layer_RTlodaya_5,layer_PointLodaya_11,layer_PointBalaiDesaLodaya_12]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_PoligonDesaLodaya_1,layer_RWLodaya_4,layer_RTlodaya_5,layer_PointLodaya_11,layer_PointBalaiDesaLodaya_12]);
+        });
+        </script>        
+    </body>
+</html>
